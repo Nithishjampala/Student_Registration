@@ -93,6 +93,16 @@ select:disabled {
   cursor: not-allowed;
 }
 
+/* Official College Email Note */
+.email-note {
+  display: block;
+  margin-top: 7px;
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.5;
+  font-weight: 500;
+}
+
 .other-input {
   display: none;
   margin-top: 10px;
