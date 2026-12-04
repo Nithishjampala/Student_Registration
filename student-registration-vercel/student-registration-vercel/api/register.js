@@ -16,7 +16,6 @@ const HEADERS = [
   "Section"
 ];
 
-// Your existing Google Sheet tab name
 const WORKSHEET = process.env.GOOGLE_WORKSHEET || "Responses";
 
 function sendJson(res, status, data) {
@@ -28,7 +27,6 @@ function clean(value) {
 }
 
 module.exports = async (req, res) => {
-
   if (req.method !== "POST") {
     return sendJson(res, 405, {
       success: false,
@@ -37,8 +35,7 @@ module.exports = async (req, res) => {
   }
 
   try {
-
-    // STEP 1: Read your EXISTING Vercel variables.
+    // STEP 1: Read environment variables
 
     const spreadsheetId =
       process.env.GOOGLE_SHEET_ID?.trim();
@@ -47,42 +44,26 @@ module.exports = async (req, res) => {
       process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim();
 
     const privateKey =
-      process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n").trim();
+      process.env.GOOGLE_PRIVATE_KEY
+        ?.replace(/\\n/g, "\n")
+        .trim();
 
-    // STEP 2: Check configuration.
-
-    console.log("Google Sheets configuration:", {
-      GOOGLE_SHEET_ID: Boolean(spreadsheetId),
-      GOOGLE_SERVICE_ACCOUNT_EMAIL: Boolean(clientEmail),
-      GOOGLE_PRIVATE_KEY: Boolean(privateKey),
-      WORKSHEET: WORKSHEET,
-      VERCEL_ENV: process.env.VERCEL_ENV || "unknown"
-    });
+    // STEP 2: Check configuration
 
     const missing = [];
 
-    if (!spreadsheetId) {
-      missing.push("GOOGLE_SHEET_ID");
-    }
-
-    if (!clientEmail) {
-      missing.push("GOOGLE_SERVICE_ACCOUNT_EMAIL");
-    }
-
-    if (!privateKey) {
-      missing.push("GOOGLE_PRIVATE_KEY");
-    }
+    if (!spreadsheetId) missing.push("GOOGLE_SHEET_ID");
+    if (!clientEmail) missing.push("GOOGLE_SERVICE_ACCOUNT_EMAIL");
+    if (!privateKey) missing.push("GOOGLE_PRIVATE_KEY");
 
     if (missing.length > 0) {
-      console.error("Missing variables:", missing);
-
       return sendJson(res, 500, {
         success: false,
         message: "Missing Vercel variables: " + missing.join(", ")
       });
     }
 
-    // STEP 3: Read registration details.
+    // STEP 3: Read registration details
 
     const {
       name,
@@ -126,7 +107,7 @@ module.exports = async (req, res) => {
       "Section"
     ];
 
-    // STEP 4: Validate fields.
+    // STEP 4: Validate required fields
 
     for (let i = 0; i < values.length; i++) {
       if (!values[i]) {
@@ -137,7 +118,7 @@ module.exports = async (req, res) => {
       }
     }
 
-    // STEP 5: Validate Indian mobile number.
+    // STEP 5: Validate Indian mobile number
 
     if (!/^[6-9][0-9]{9}$/.test(clean(mobile))) {
       return sendJson(res, 400, {
@@ -146,7 +127,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    // STEP 6: Validate email.
+    // STEP 6: Validate email
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean(email))) {
       return sendJson(res, 400, {
@@ -155,8 +136,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    // STEP 7: Build Google service account credentials
-    // using your existing three environment variables.
+    // STEP 7: Google service account credentials
 
     const credentials = {
       type: "service_account",
@@ -165,7 +145,7 @@ module.exports = async (req, res) => {
       token_uri: "https://oauth2.googleapis.com/token"
     };
 
-    // STEP 8: Authenticate with Google Sheets.
+    // STEP 8: Authenticate
 
     const auth = new google.auth.GoogleAuth({
       credentials,
@@ -181,7 +161,7 @@ module.exports = async (req, res) => {
       auth: client
     });
 
-    // STEP 9: Verify spreadsheet access.
+    // STEP 9: Verify spreadsheet access
 
     const spreadsheet = await sheets.spreadsheets.get({
       spreadsheetId
@@ -202,7 +182,7 @@ module.exports = async (req, res) => {
     const safeWorksheet =
       "'" + WORKSHEET.replace(/'/g, "''") + "'";
 
-    // STEP 10: Verify headers.
+    // STEP 10: Verify headers
 
     const headerResponse =
       await sheets.spreadsheets.values.get({
@@ -214,7 +194,6 @@ module.exports = async (req, res) => {
       headerResponse.data.values?.[0] || [];
 
     if (existingHeaders.length === 0) {
-
       await sheets.spreadsheets.values.update({
         spreadsheetId,
         range: `${safeWorksheet}!A1:L1`,
@@ -223,9 +202,7 @@ module.exports = async (req, res) => {
           values: [HEADERS]
         }
       });
-
     } else {
-
       const headersMatch = HEADERS.every(
         (header, index) =>
           existingHeaders[index] === header
@@ -239,14 +216,14 @@ module.exports = async (req, res) => {
       }
     }
 
-    // STEP 11: Prepare the row.
+    // STEP 11: Prepare registration row
 
     const row = [
       new Date().toISOString(),
       ...values
     ];
 
-    // STEP 12: Save registration.
+    // STEP 12: Save to Google Sheets
 
     await sheets.spreadsheets.values.append({
       spreadsheetId,
@@ -266,7 +243,6 @@ module.exports = async (req, res) => {
     });
 
   } catch (error) {
-
     console.error("Registration error:", {
       message: error.message,
       code: error.code,
