@@ -18,6 +18,8 @@ const HEADERS = [
 
 const WORKSHEET = process.env.GOOGLE_WORKSHEET || "Responses";
 
+const NOT_APPLICABLE = "Not applicable";
+
 function sendJson(res, status, data) {
   return res.status(status).json(data);
 }
@@ -26,7 +28,12 @@ function clean(value) {
   return String(value ?? "").trim();
 }
 
+function isOther(value) {
+  return value.toLowerCase() === "other";
+}
+
 module.exports = async (req, res) => {
+
   if (req.method !== "POST") {
     return sendJson(res, 405, {
       success: false,
@@ -35,7 +42,8 @@ module.exports = async (req, res) => {
   }
 
   try {
-    // STEP 1: Read environment variables
+
+    // STEP 1: Environment variables
 
     const spreadsheetId =
       process.env.GOOGLE_SHEET_ID?.trim();
@@ -107,18 +115,64 @@ module.exports = async (req, res) => {
       "Section"
     ];
 
-    // STEP 4: Validate required fields
+    // STEP 4: Required field validation
 
     for (let i = 0; i < values.length; i++) {
+
       if (!values[i]) {
         return sendJson(res, 400, {
           success: false,
           message: "Please provide " + fieldNames[i] + "."
         });
       }
+
     }
 
-    // STEP 5: Validate Indian mobile number
+    // STEP 5: Reject Other
+
+    if (isOther(clean(gender))) {
+      return sendJson(res, 400, {
+        success: false,
+        message: "Invalid gender selection."
+      });
+    }
+
+    const academicValues = [
+      college,
+      course,
+      year,
+      semester,
+      branch,
+      section
+    ];
+
+    for (const value of academicValues) {
+
+      if (isOther(clean(value))) {
+        return sendJson(res, 400, {
+          success: false,
+          message: "Other is not an allowed academic option."
+        });
+      }
+
+    }
+
+    // STEP 6: Validate gender
+
+    const allowedGenders = [
+      "Male",
+      "Female",
+      "Prefer not to say"
+    ];
+
+    if (!allowedGenders.includes(clean(gender))) {
+      return sendJson(res, 400, {
+        success: false,
+        message: "Invalid gender selection."
+      });
+    }
+
+    // STEP 7: Validate mobile number
 
     if (!/^[6-9][0-9]{9}$/.test(clean(mobile))) {
       return sendJson(res, 400, {
@@ -127,7 +181,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    // STEP 6: Validate email
+    // STEP 8: Validate email
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean(email))) {
       return sendJson(res, 400, {
@@ -136,7 +190,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    // STEP 7: Google service account credentials
+    // STEP 9: Google credentials
 
     const credentials = {
       type: "service_account",
@@ -145,7 +199,7 @@ module.exports = async (req, res) => {
       token_uri: "https://oauth2.googleapis.com/token"
     };
 
-    // STEP 8: Authenticate
+    // STEP 10: Authenticate
 
     const auth = new google.auth.GoogleAuth({
       credentials,
@@ -161,7 +215,7 @@ module.exports = async (req, res) => {
       auth: client
     });
 
-    // STEP 9: Verify spreadsheet access
+    // STEP 11: Verify spreadsheet access
 
     const spreadsheet = await sheets.spreadsheets.get({
       spreadsheetId
@@ -182,7 +236,7 @@ module.exports = async (req, res) => {
     const safeWorksheet =
       "'" + WORKSHEET.replace(/'/g, "''") + "'";
 
-    // STEP 10: Verify headers
+    // STEP 12: Verify headers
 
     const headerResponse =
       await sheets.spreadsheets.values.get({
@@ -194,6 +248,7 @@ module.exports = async (req, res) => {
       headerResponse.data.values?.[0] || [];
 
     if (existingHeaders.length === 0) {
+
       await sheets.spreadsheets.values.update({
         spreadsheetId,
         range: `${safeWorksheet}!A1:L1`,
@@ -202,7 +257,9 @@ module.exports = async (req, res) => {
           values: [HEADERS]
         }
       });
+
     } else {
+
       const headersMatch = HEADERS.every(
         (header, index) =>
           existingHeaders[index] === header
@@ -214,16 +271,17 @@ module.exports = async (req, res) => {
           message: "Google Sheet headers do not match."
         });
       }
+
     }
 
-    // STEP 11: Prepare registration row
+    // STEP 13: Prepare registration row
 
     const row = [
       new Date().toISOString(),
       ...values
     ];
 
-    // STEP 12: Save to Google Sheets
+    // STEP 14: Save to Google Sheets
 
     await sheets.spreadsheets.values.append({
       spreadsheetId,
@@ -243,6 +301,7 @@ module.exports = async (req, res) => {
     });
 
   } catch (error) {
+
     console.error("Registration error:", {
       message: error.message,
       code: error.code,
@@ -254,5 +313,7 @@ module.exports = async (req, res) => {
       success: false,
       message: "Unable to submit registration. Please try again later."
     });
+
   }
+
 };
