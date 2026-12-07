@@ -12,17 +12,6 @@ const fields = [
   "section"
 ];
 
-// Other is available in ALL academic dropdowns.
-const otherFields = [
-  "college",
-  "course",
-  "year",
-  "semester",
-  "branch",
-  "section"
-];
-
-const OTHER = "__OTHER__";
 const NOT_APPLICABLE = "Not applicable";
 
 let optionRows = [];
@@ -66,11 +55,6 @@ function getMatchingRows(fieldIndex) {
         return false;
       }
 
-      // Other allows custom selection without restricting rows.
-      if (selected === OTHER) {
-        continue;
-      }
-
       // Not applicable matches blank source values.
       if (selected === NOT_APPLICABLE) {
 
@@ -93,7 +77,7 @@ function getMatchingRows(fieldIndex) {
   });
 }
 
-// Reset dropdown and its Other input.
+// Reset dropdown.
 function resetSelect(field, placeholder) {
 
   const select = selects[field];
@@ -107,14 +91,6 @@ function resetSelect(field, placeholder) {
   select.appendChild(option);
 
   select.disabled = true;
-
-  const input = document.getElementById(field + "Other");
-
-  if (input) {
-    input.value = "";
-    input.required = false;
-    input.classList.remove("visible");
-  }
 }
 
 // Populate dropdown.
@@ -157,18 +133,6 @@ function populateSelect(
     naOption.textContent = NOT_APPLICABLE;
 
     select.appendChild(naOption);
-
-  }
-
-  // Other option in every academic dropdown.
-  if (otherFields.includes(field)) {
-
-    const otherOption = document.createElement("option");
-
-    otherOption.value = OTHER;
-    otherOption.textContent = "Other";
-
-    select.appendChild(otherOption);
 
   }
 
@@ -216,59 +180,12 @@ function updateField(index) {
   );
 }
 
-// Handle Other selection.
-function handleOther(field) {
-
-  const select = selects[field];
-
-  const input = document.getElementById(field + "Other");
-
-  if (!input) {
-    return;
-  }
-
-  const isOther = select.value === OTHER;
-
-  input.classList.toggle("visible", isOther);
-  input.required = isOther;
-
-  if (!isOther) {
-    input.value = "";
-  }
-
-  const index = fields.indexOf(field);
-
-  if (index < fields.length - 1) {
-    updateField(index);
-  }
-}
-
 // Attach dropdown events.
 fields.forEach((field, index) => {
 
   selects[field].addEventListener("change", () => {
-
-    if (otherFields.includes(field)) {
-      handleOther(field);
-    } else {
-      updateField(index);
-    }
-
+    updateField(index);
   });
-
-  const input = document.getElementById(field + "Other");
-
-  if (input) {
-
-    input.addEventListener("input", () => {
-
-      if (index < fields.length - 1) {
-        updateField(index);
-      }
-
-    });
-
-  }
 
 });
 
@@ -331,15 +248,6 @@ function getFinalValue(field) {
     return "";
   }
 
-  // Manually entered value for Other.
-  if (select.value === OTHER) {
-
-    const input = document.getElementById(field + "Other");
-
-    return input ? input.value.trim() : "";
-
-  }
-
   // Not applicable.
   if (select.value === NOT_APPLICABLE) {
     return NOT_APPLICABLE;
@@ -373,21 +281,6 @@ function validateForm() {
       throw new Error(
         "Please select the " + field + " field."
       );
-
-    }
-
-    // Other requires manual entry.
-    if (select.value === OTHER) {
-
-      const input = document.getElementById(field + "Other");
-
-      if (!input || !input.value.trim()) {
-
-        throw new Error(
-          "Please enter your " + field + "."
-        );
-
-      }
 
     }
 
@@ -435,19 +328,6 @@ function resetRegistrationForm() {
     );
 
   }
-
-  // Clear all Other inputs.
-  otherFields.forEach(field => {
-
-    const input = document.getElementById(field + "Other");
-
-    if (input) {
-      input.value = "";
-      input.required = false;
-      input.classList.remove("visible");
-    }
-
-  });
 
 }
 
